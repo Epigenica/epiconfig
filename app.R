@@ -134,17 +134,9 @@ ui <- navbarPage(
           "grayed out when you select them.")
       ),
       fluidRow(class = "col-sm-12 col-md-8 col-lg-6",
-        column(6, selectInput("productInput", "Product", choices = c("EpiFinder™ GenomePro"))),
-        column(6, 
-          tooltip(
-            selectInput(
-              "layoutInput",
-              tags$span("Experiment layout ", icon("circle-question")),
-              choices = c("Duplicates", "Triplicates")
-            ),
-            "Layout of the plate: row-wise if running duplicates, column-wise if ",
-            "running triplicates."
-          )
+        column(6, selectInput("productInput", "Product", choices = c("EpiFinder™ GenomePro", "cNUC"))),
+        column(6,
+          uiOutput("layoutSelector")
         )
       ),
       fluidRow(class = "col-sm-12 col-md-8 col-lg-6",
@@ -186,22 +178,24 @@ ui <- navbarPage(
   )
 )
 
+
 server <- function(input, output, session) {
     session$onSessionEnded(function() {
         stopApp()
     })
-    
+
     bcs <- read.csv("./data/master_bcs.csv")
     layouts <- list(
         "Duplicates" = read.csv("./data/layout_duplicates.csv"),
-        "Triplicates" = read.csv("./data/layout_triplicates.csv")
-    ) 
+        "Triplicates" = read.csv("./data/layout_triplicates.csv"),
+        "Singlicate" = data.frame(coords = bcs$coords, name = NA, replicate = 1) # All replicate=1
+    )
 
     react <- reactiveValues(
         samples = makeSamplesTable(bcs[1:24,]),
         genome = data.frame(name = "hg38", path = "", excludePath = "")
     )
-   
+
     observe({
         react$genome$name <- input$genomeInput
         react$genome$path <- input$refPathInput
@@ -212,17 +206,46 @@ server <- function(input, output, session) {
         react$genome$name
     })
 
+    # Dynamic UI for layout selection
+    output$layoutSelector <- renderUI({
+      product <- input$productInput
+      if (is.null(product) || product == "EpiFinder™ GenomePro") {
+        selectInput(
+          "layoutInput",
+          tags$span("Experiment layout ", icon("circle-question")),
+          choices = c("Duplicates", "Triplicates", "Singlicate"),
+          selected = if (!is.null(input$layoutInput)) input$layoutInput else "Duplicates"
+        )
+      } else if (product == "cNUC") {
+        selectInput(
+          "layoutInput",
+          tags$span("Experiment layout ", icon("circle-question")),
+          choices = c("Singlicate"),
+          selected = "Singlicate"
+        )
+      }
+    })
+
     observe(
         if (!is.null(input$samplesTable)) {
-            # react$samples <- input$samplesTable
             updateSelectInput(session, "refDropdown", choices = react$samples$name)
         }
     )
-    
-    observeEvent(input$layoutInput, {
-        react$samples <- update_layout(react$samples, layouts[[input$layoutInput]])
+
+    observeEvent({input$layoutInput; input$productInput}, {
+        layout_choice <- input$layoutInput
+        product_choice <- input$productInput
+        if (!is.null(layout_choice) && !is.null(product_choice)) {
+          if (layout_choice == "Singlicate") {
+            # For Singlicate, set replicate=1 for all rows and name as S1, S2, ...
+            singlicate_layout <- data.frame(coords = bcs$coords, name = paste0('S', seq_along(bcs$coords)), replicate = 1)
+            react$samples <- update_layout(react$samples, singlicate_layout)
+          } else {
+            react$samples <- update_layout(react$samples, layouts[[layout_choice]])
+          }
+        }
     })
-    
+
     output$samplesTable <- DT::renderDT(
         DT::datatable(
             react$samples,
@@ -246,16 +269,12 @@ server <- function(input, output, session) {
                 backgroundColor = styleEqual(c(0, 1), c('#FFDEDE', 'white'))
             ) 
         )
-    
-    
+
     observeEvent(input[["samplesTable_cell_edit"]], {
         cell <- input[["samplesTable_cell_edit"]]
-        # This edits one cell at a time. Column index is 0-based:
-        # See https://github.com/rstudio/DT/issues/427
         react$samples <- check_edit(react$samples, cell)
-        # react$samples[cell$row, cell$col + 1] <- cell$value
     })
-    
+
     output$refSelector <- renderUI({
       selectInput(
         "refDropdown",
@@ -269,13 +288,12 @@ server <- function(input, output, session) {
         multiple = FALSE
       )
     })
-    
+
     output$downloadBarcodes <- downloadHandler(
       filename = function() {
         "barcodes.tsv"
       },
       content = function(file) {
-        # First exclude by row then rearrange
         big_table <- react$samples |> filter(coords %in% input$inputKeep) |>
           mutate(
             reference = react$genome$name,
@@ -283,7 +301,6 @@ server <- function(input, output, session) {
           ) |>
           dplyr::arrange(order, name, replicate)
         big_table <- big_table |> select(name, replicate, sequence, reference)
-        
         write.table(
           big_table,
           file,
@@ -294,7 +311,7 @@ server <- function(input, output, session) {
         )
       }
     )
-    
+
     output$downloadYaml <- downloadHandler(
       filename = function() {
         "minute.yaml"
