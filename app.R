@@ -246,29 +246,37 @@ server <- function(input, output, session) {
         }
     })
 
-    output$samplesTable <- DT::renderDT(
-        DT::datatable(
-            react$samples,
-            selection = "none",
-            rownames = FALSE,
-            editable = list(target = "cell", disable = list(columns = 0)),
-            options = list(
-                paging = FALSE,
-                searching = FALSE,
-                ordering = FALSE,
-                columnDefs = list (
-                    list(targets = c("correct", "id"),
-                         visible = FALSE
-                    )
-                )
+    output$samplesTable <- DT::renderDT({
+      # Filter to only show selected barcodes
+      filtered <- react$samples[react$samples$coords %in% input$inputKeep, , drop = FALSE]
+      DT::datatable(
+        filtered,
+        selection = "none",
+        rownames = FALSE,
+        editable = list(target = "cell", disable = list(columns = 0)),
+        options = list(
+          paging = FALSE,
+          searching = FALSE,
+          ordering = FALSE,
+          columnDefs = list (
+            list(targets = c("correct", "id"),
+               visible = FALSE
             )
-        ) |>
-            formatStyle(
-                "correct",
-                target = "row",
-                backgroundColor = styleEqual(c(0, 1), c('#FFDEDE', 'white'))
-            ) 
+          )
         )
+      ) |>
+        formatStyle(
+          'coords',
+          target = 'row',
+          backgroundColor = DT::styleEqual(input$inputKeep, rep('#a8e3f9', length(input$inputKeep)))
+        ) |>
+        formatStyle(
+          "correct",
+          target = "row",
+          backgroundColor = styleEqual(c(0, 1), c('#FFDEDE', 'white')),
+          default = NULL
+        )
+    })
 
     observeEvent(input[["samplesTable_cell_edit"]], {
         cell <- input[["samplesTable_cell_edit"]]
