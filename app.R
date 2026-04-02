@@ -134,7 +134,7 @@ ui <- navbarPage(
           "grayed out when you select them.")
       ),
       fluidRow(class = "col-sm-12 col-md-8 col-lg-6",
-        column(6, selectInput("productInput", "Product", choices = c("EpiFinder™ GenomePro", "cNUC"))),
+        column(6, selectInput("productInput", "Product", choices = c("EpiFinder™ GenomePro", "EpiFinder™ cNUC"))),
         column(6,
           uiOutput("layoutSelector")
         )
@@ -186,9 +186,9 @@ server <- function(input, output, session) {
 
     bcs <- read.csv("./data/master_bcs.csv")
     layouts <- list(
+        "Singlicate" = read.csv("./data/layout_singlicates.csv"),
         "Duplicates" = read.csv("./data/layout_duplicates.csv"),
-        "Triplicates" = read.csv("./data/layout_triplicates.csv"),
-        "Singlicate" = data.frame(coords = bcs$coords, name = NA, replicate = 1) # All replicate=1
+        "Triplicates" = read.csv("./data/layout_triplicates.csv")
     )
 
     react <- reactiveValues(
@@ -216,7 +216,7 @@ server <- function(input, output, session) {
           choices = c("Duplicates", "Triplicates", "Singlicate"),
           selected = if (!is.null(input$layoutInput)) input$layoutInput else "Duplicates"
         )
-      } else if (product == "cNUC") {
+      } else if (product == "EpiFinder™ cNUC") {
         selectInput(
           "layoutInput",
           tags$span("Experiment layout ", icon("circle-question")),
@@ -236,13 +236,7 @@ server <- function(input, output, session) {
         layout_choice <- input$layoutInput
         product_choice <- input$productInput
         if (!is.null(layout_choice) && !is.null(product_choice)) {
-          if (layout_choice == "Singlicate") {
-            # For Singlicate, set replicate=1 for all rows and name as S1, S2, ...
-            singlicate_layout <- data.frame(coords = bcs$coords, name = paste0('S', seq_along(bcs$coords)), replicate = 1)
-            react$samples <- update_layout(react$samples, singlicate_layout)
-          } else {
             react$samples <- update_layout(react$samples, layouts[[layout_choice]])
-          }
         }
     })
 
