@@ -1,3 +1,5 @@
+**Note: This layout is for EpiFinder™ GenomePro with replicates. While in cNUC the replicates are not used.**   
+
 This table describes the different conditions/samples in your pool.
 Each sample has a sample-specific barcode (identified by the coordinates
 in the plate, `B` to `G`, `2-5`) that was used in the experimental protocol.
