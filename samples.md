@@ -1,4 +1,3 @@
-**Note: This layout is for EpiFinder™ GenomePro with replicates. While in cNUC the replicates are not used.**   
 
 This table describes the different conditions/samples in your pool.
 Each sample has a sample-specific barcode (identified by the coordinates
@@ -19,6 +18,8 @@ have an entry with the same name. In the example, this would be an entry for
 
 Double-click on the sample names to edit their names to match your experiment.
 Replicates of the same sample should have the same name.
+
+**Note: This layout is for EpiFinder™ GenomePro with replicates. While in cNUC the replicates are not used.**   
 
 **Layout** refers to whether you are running duplicates (row-wise) or 
 triplicates (column-wise):
