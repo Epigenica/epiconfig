@@ -27,12 +27,19 @@ make_refs_list <- function(df) {
   refs_list
 }
 
-make_minute_yaml <- function(references, umi_length, file_out) {
+make_minute_yaml <- function(references, umi_length, product_type, file_out) {
+    if (product_type == "EpiFinder™ GenomePro") {
+        max_barcode_errors <- 1L
+    } else if (product_type == "EpiFinder™ cNUC") {
+        max_barcode_errors <- 2L
+    } else {
+      stop("Unknown product type")
+    }
   minute_list <- list(
     references = make_refs_list(references),
     umi_length = as.integer(umi_length),
     fragment_size = 150L,
-    max_barcode_errors = 1L
+    max_barcode_errors = max_barcode_errors
   )
   write_yaml(minute_list, file_out)
 }
@@ -166,7 +173,8 @@ ui <- navbarPage(
       column(2, textInput("refPathInput", NULL, placeholder = "Past here reference path")),
       column(2, textInput("excludePathInput", NULL, placeholder = "Past here BED path"))
     ),
-    column(4, downloadButton("downloadYaml", "Download minute.yaml", class = "btn-info"))
+    textOutput("selectedProduct"),
+    column(4, downloadButton("downloadYaml", "Download minute.yaml", class = "btn-info")),
   )),
   tabPanel("Run pipeline", includeMarkdown("run.md")),
   tabPanel("Help",
@@ -313,13 +321,17 @@ server <- function(input, output, session) {
         )
       }
     )
+    
+    output$selectedProduct <- renderText({
+        paste("Product: ", input$productInput, " and maximum barcode errors: ", ifelse(input$productInput == "EpiFinder™ GenomePro", 1, 2))
+    })
 
     output$downloadYaml <- downloadHandler(
       filename = function() {
         "minute.yaml"
       },
       content = function(file) {
-        make_minute_yaml(react$genome, 8, file)
+        make_minute_yaml(react$genome, 8, input$productInput, file)
       }
     )
 }
