@@ -94,11 +94,22 @@ swap_barcodes <- function(samples_df, bc_df) {
     relocate(coords, id, sequence)
 }
 
-# Barcode batches: every data/batch<N>_bcs.csv, labelled B00N, newest first
-batch_files <- list.files("./data", pattern = "^batch[0-9]+_bcs\\.csv$", full.names = TRUE)
-batch_nums <- as.integer(sub("^batch([0-9]+)_bcs\\.csv$", "\\1", basename(batch_files)))
-batch_files <- batch_files[order(batch_nums, decreasing = TRUE)]
-names(batch_files) <- sprintf("B%03d", sort(batch_nums, decreasing = TRUE))
+# Kit lots: every data/<lot>_bcs.csv, e.g. GNB0201_bcs.csv. The first two letters
+# of the lot give the product; settings are the same for all lots of a product.
+kit_products <- c(GN = "EpiFinder™ GenomePro", CN = "EpiFinder™ cNUC")
+lot_files <- list.files("./data", pattern = "^[A-Z]{3}[0-9]{4}_bcs\\.csv$", full.names = TRUE)
+lots <- sub("_bcs\\.csv$", "", basename(lot_files))
+lot_prefix <- substr(lots, 1, 2)
+if (!all(lot_prefix %in% names(kit_products))) {
+  stop("Unknown product prefix in kit-lot files: ",
+       paste(lots[!lot_prefix %in% names(kit_products)], collapse = ", "))
+}
+lot_order <- order(match(lot_prefix, names(kit_products)), lots)
+lot_files <- setNames(lot_files[lot_order], lots[lot_order])
+# Dropdown choices: label "EpiFinder™ GenomePro GNB0201", value "GNB0201"
+lot_choices <- setNames(names(lot_files),
+                        paste(kit_products[substr(names(lot_files), 1, 2)], names(lot_files)))
+product_of_lot <- function(lot) unname(kit_products[substr(lot, 1, 2)])
 
 coords_list <- expand_grid(row = c("B", "C", "D", "E", "F", "G"), col = seq(2,5)) |> mutate(coords = paste0(row, col)) |> select(coords)
 
@@ -155,9 +166,8 @@ ui <- navbarPage(
           "grayed out when you select them.")
       ),
       fluidRow(class = "col-sm-12 col-md-8 col-lg-6",
-        column(4, selectInput("productInput", "Product", choices = c("EpiFinder™ GenomePro", "EpiFinder™ cNUC"))),
-        column(4, selectInput("batchInput", "Barcode batch", choices = names(batch_files))),
-        column(4,
+        column(6, selectInput("productInput", "Product (Kit-lot)", choices = lot_choices)),
+        column(6,
           uiOutput("layoutSelector")
         )
       ),
@@ -207,7 +217,8 @@ server <- function(input, output, session) {
         stopApp()
     })
 
-    bcs <- read.csv(batch_files[[1]])
+    bcs <- read.csv(lot_files[[1]])
+    product <- reactive(product_of_lot(input$productInput))
     layouts <- list(
         "Singlicate" = read.csv("./data/layout_singlicates.csv"),
         "Duplicates" = read.csv("./data/layout_duplicates.csv"),
@@ -231,7 +242,7 @@ server <- function(input, output, session) {
 
     # Dynamic UI for layout selection
     output$layoutSelector <- renderUI({
-      product <- input$productInput
+      product <- if (is.null(input$productInput)) NULL else product()
       if (is.null(product) || product == "EpiFinder™ GenomePro") {
         selectInput(
           "layoutInput",
@@ -263,8 +274,8 @@ server <- function(input, output, session) {
         }
     })
 
-    observeEvent(input$batchInput, {
-        react$samples <- swap_barcodes(react$samples, read.csv(batch_files[[input$batchInput]]))
+    observeEvent(input$productInput, {
+        react$samples <- swap_barcodes(react$samples, read.csv(lot_files[[input$productInput]]))
     }, ignoreInit = TRUE)
 
     output$samplesTable <- DT::renderDT({
@@ -342,7 +353,7 @@ server <- function(input, output, session) {
     )
     
     output$selectedProduct <- renderText({
-        paste("Product: ", input$productInput, " and maximum barcode errors: ", ifelse(input$productInput == "EpiFinder™ GenomePro", 1, 2))
+        paste("Product: ", product(), input$productInput, " and maximum barcode errors: ", ifelse(product() == "EpiFinder™ GenomePro", 1, 2))
     })
 
     output$downloadYaml <- downloadHandler(
@@ -350,7 +361,7 @@ server <- function(input, output, session) {
         "minute.yaml"
       },
       content = function(file) {
-        make_minute_yaml(react$genome, 8, input$productInput, file)
+        make_minute_yaml(react$genome, 8, product(), file)
       }
     )
 }

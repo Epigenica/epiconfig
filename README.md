@@ -55,7 +55,7 @@ flowchart LR
     end
 
     subgraph data["data/"]
-        master["batchN_bcs.csv<br/>(Barcode batch dropdown)"]
+        master["KIT-LOT_bcs.csv<br/>(Product (Kit-lot) dropdown)"]
         lay_s["layout_singlicates.csv"]
         lay_d["layout_duplicates.csv"]
         lay_t["layout_triplicates.csv"]
@@ -75,7 +75,7 @@ flowchart LR
 
 ### Data flow
 
-1. At startup, the app lists every `data/batch<N>_bcs.csv` file (barcode coords → id → sequence) as a choice in the **Barcode batch** dropdown, labelled `B00N`, with the newest first. The `server` loads the selected batch and the three layout CSVs. Changing the batch swaps the barcode ids/sequences and keeps the sample names. Layouts and product settings are the same for all batches.
+1. At startup, the app lists every `data/<kit_lot>_bcs.csv` file (barcode coords → id → sequence) in the **Product (Kit-lot)** dropdown, e.g. `EpiFinder™ GenomePro GNB0201`. The prefix of the kit-lot gives the product: `GN` = EpiFinder™ GenomePro, `CN` = EpiFinder™ cNUC. The `server` loads the selected kit-lot and the three layout CSVs. Changing the kit-lot swaps the barcode ids/sequences and keeps the sample names. Layouts and settings are the same for all lots of a product.
 2. The **Barcodes** tab joins the selected layout onto the barcodes to build the editable samples table. Product choice limits layouts (*cNUC* → Singlicate only). Edits are checked for duplicate name/replicate pairs (`check_edit`).
 3. **Download barcodes.tsv** writes the kept barcodes (name, replicate, sequence, genome), with the reference sample first.
 4. The **Genomes** tab collects the FASTA and exclude-BED paths. **Download minute.yaml** writes them with `max_barcode_errors` set by product (GenomePro = 1, cNUC = 2).
@@ -88,7 +88,7 @@ flowchart LR
 | `epiconfig.R` | Launches the app in a browser |
 | `about.md`, `genomes.md`, `run.md`, `samples.md`, `faq.md` | Tab text |
 | `www/logo.png`, `www/layout.png` | Images (logo, GenomePro plate layout) |
-| `data/batch<N>_bcs.csv` | Barcode set per batch (`coords,id,sequence` plus `id_no`). Add a file to add a batch |
+| `data/<kit_lot>_bcs.csv` | Barcode set per kit-lot, e.g. `GNB0201_bcs.csv` (`id_no,coords,id,sequence`). Add a file to add a kit-lot |
 | `data/layout_*.csv` | Sample/replicate layouts per plate position |
-| `data/plate_bcs.csv`, `data/id_bcs.csv` | Sources for a batch barcode file |
-| `data/make_bc_table.R` | Builds `batch<N>_bcs.csv` from a plate map and an id→sequence table: `Rscript data/make_bc_table.R <N> <plate_csv> <id_csv>` |
+| `data/plate_bcs.csv`, `data/id_bcs.csv` | Sources for a kit-lot barcode file |
+| `data/make_bc_table.R` | Builds `<kit_lot>_bcs.csv` from a plate map and an id→sequence table: `Rscript data/make_bc_table.R <kit_lot> <plate_csv> <id_csv>` |
