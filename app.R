@@ -86,6 +86,20 @@ exclude_samples <- function(samples_df, excluded_rows) {
   samples_df[included_rows, ]
 }
 
+# Replace barcode id/sequence per plate position, keeping sample names and replicates
+swap_barcodes <- function(samples_df, bc_df) {
+  samples_df |>
+    select(!c(id, sequence)) |>
+    left_join(bc_df |> select(coords, id, sequence), by = "coords") |>
+    relocate(coords, id, sequence)
+}
+
+# Barcode batches: every data/batch<N>_bcs.csv, labelled B00N, newest first
+batch_files <- list.files("./data", pattern = "^batch[0-9]+_bcs\\.csv$", full.names = TRUE)
+batch_nums <- as.integer(sub("^batch([0-9]+)_bcs\\.csv$", "\\1", basename(batch_files)))
+batch_files <- batch_files[order(batch_nums, decreasing = TRUE)]
+names(batch_files) <- sprintf("B%03d", sort(batch_nums, decreasing = TRUE))
+
 coords_list <- expand_grid(row = c("B", "C", "D", "E", "F", "G"), col = seq(2,5)) |> mutate(coords = paste0(row, col)) |> select(coords)
 
 ui <- navbarPage(
@@ -141,8 +155,9 @@ ui <- navbarPage(
           "grayed out when you select them.")
       ),
       fluidRow(class = "col-sm-12 col-md-8 col-lg-6",
-        column(6, selectInput("productInput", "Product", choices = c("EpiFinder™ GenomePro", "EpiFinder™ cNUC"))),
-        column(6,
+        column(4, selectInput("productInput", "Product", choices = c("EpiFinder™ GenomePro", "EpiFinder™ cNUC"))),
+        column(4, selectInput("batchInput", "Barcode batch", choices = names(batch_files))),
+        column(4,
           uiOutput("layoutSelector")
         )
       ),
@@ -192,7 +207,7 @@ server <- function(input, output, session) {
         stopApp()
     })
 
-    bcs <- read.csv("./data/master_bcs.csv")
+    bcs <- read.csv(batch_files[[1]])
     layouts <- list(
         "Singlicate" = read.csv("./data/layout_singlicates.csv"),
         "Duplicates" = read.csv("./data/layout_duplicates.csv"),
@@ -200,7 +215,7 @@ server <- function(input, output, session) {
     )
 
     react <- reactiveValues(
-        samples = makeSamplesTable(bcs[1:24,]),
+        samples = makeSamplesTable(bcs),
         genome = data.frame(name = "hg38", path = "", excludePath = "")
     )
 
@@ -247,6 +262,10 @@ server <- function(input, output, session) {
             react$samples <- update_layout(react$samples, layouts[[layout_choice]])
         }
     })
+
+    observeEvent(input$batchInput, {
+        react$samples <- swap_barcodes(react$samples, read.csv(batch_files[[input$batchInput]]))
+    }, ignoreInit = TRUE)
 
     output$samplesTable <- DT::renderDT({
       # Filter to only show selected barcodes
